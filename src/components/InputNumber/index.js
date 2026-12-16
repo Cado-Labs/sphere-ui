@@ -52,6 +52,14 @@ export const InputNumber = React.forwardRef(({
   const filteredTooltipOptions = filterTooltipOptions(tooltipOptions)
   const dataAttributes = pickDataAttributes(props)
 
+  // PrimeReact 10.9 also calls onChange from effects (value/locale/format changes)
+  // with originalEvent: null; consumers expect onChange only for user events
+  const handleChange = onChange && (event => {
+    if (event?.originalEvent) {
+      onChange(event)
+    }
+  })
+
   return (
     <PrimeInputNumber
       ref={ref}
@@ -94,7 +102,7 @@ export const InputNumber = React.forwardRef(({
       tooltipOptions={filteredTooltipOptions}
       ariaLabelledBy={ariaLabelledBy}
       onValueChange={onValueChange}
-      onChange={onChange}
+      onChange={handleChange}
       onBlur={onBlur}
       onFocus={onFocus}
       onKeyDown={onKeyDown}
