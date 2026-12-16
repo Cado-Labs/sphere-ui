@@ -1,3 +1,7 @@
+.p-button .p-button-icon {
+  pointer-events: inherit;
+}
+
 .p-button:not(.p-paginator-page).p-component:not(.p-button-icon-only) {
   padding: .45rem .75rem;
   font-size: 1rem;
