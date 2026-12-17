@@ -86,6 +86,7 @@ export const DataTable = React.forwardRef(({
   onRowMouseEnter,
   onRowMouseLeave,
   exportFunction,
+  cellMemo = false, // pre-10.9 behavior: cells re-render so column body callbacks stay fresh
   children,
   ...props
 }, ref) => {
@@ -174,6 +175,7 @@ export const DataTable = React.forwardRef(({
       onRowMouseEnter={onRowMouseEnter}
       onRowMouseLeave={onRowMouseLeave}
       exportFunction={exportFunction}
+      cellMemo={cellMemo}
     >
       {children}
     </PrimeDataTable>
