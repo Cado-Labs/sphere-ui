@@ -78,6 +78,17 @@ export const Calendar = React.forwardRef((props, ref) => {
 
   const getInput = () => calendarRef.current?.getInput?.()
 
+  const scrollListenerRef = useRef(null)
+
+  const removeScrollListener = () => {
+    if (scrollListenerRef.current) {
+      window.removeEventListener("scroll", scrollListenerRef.current, true)
+      scrollListenerRef.current = null
+    }
+  }
+
+  useEffect(() => removeScrollListener, [])
+
   // PrimeReact 10.9.9 rewrites the field on every value change, even while the user types.
   // Remember the typed text and put it back after PrimeReact's own effects
   // while the field is focused. The text is kept for a value change produced by the input
@@ -180,6 +191,42 @@ export const Calendar = React.forwardRef((props, ref) => {
     }, 0)
   }
 
+  // PrimeReact 10.9.9 only realigns an open overlay on scroll; 10.8.5 hid it.
+  // Hide it again when the page or a scrollable parent of the input scrolls.
+  const handleShow = () => {
+    if (props.onShow) {
+      props.onShow()
+    }
+
+    // 10.8.5 did not hide the modal touchUI panel on scroll either
+    if (props.touchUI || scrollListenerRef.current) {
+      return
+    }
+
+    scrollListenerRef.current = event => {
+      const scrolled = event.target
+      const isPage = scrolled === document || scrolled === window
+
+      if (!isPage && calendarRef.current?.getOverlay?.()?.contains(scrolled)) {
+        return
+      }
+
+      if (isPage || scrolled.contains?.(getInput())) {
+        calendarRef.current?.hide?.()
+      }
+    }
+
+    window.addEventListener("scroll", scrollListenerRef.current, true)
+  }
+
+  const handleHide = () => {
+    if (props.onHide) {
+      props.onHide()
+    }
+
+    removeScrollListener()
+  }
+
   return (
     <PrimeCalendar
       {...props}
@@ -188,6 +235,8 @@ export const Calendar = React.forwardRef((props, ref) => {
       onInput={handleInput}
       onBlur={handleBlur}
       onFocus={handleFocus}
+      onShow={handleShow}
+      onHide={handleHide}
     />
   )
 })

@@ -60,6 +60,22 @@ export const InputNumber = React.forwardRef(({
     }
   })
 
+  // PrimeReact 10.9 turns "-" typed into an empty field into "0"; restore the 10.8.5
+  // outcome (field shows "-", onChange gets "-") for exactly this case
+  const handleKeyDown = event => {
+    onKeyDown?.(event)
+
+    const input = event.target
+    const minusAllowed = min === null || min === undefined || min === "" || min < 0
+
+    if (!event.defaultPrevented && event.key === "-" && minusAllowed && !input.value.trim()) {
+      event.preventDefault()
+      input.value = "-"
+      input.setSelectionRange(1, 1)
+      handleChange?.({ originalEvent: event, value: "-" })
+    }
+  }
+
   return (
     <PrimeInputNumber
       ref={ref}
@@ -105,7 +121,7 @@ export const InputNumber = React.forwardRef(({
       onChange={handleChange}
       onBlur={onBlur}
       onFocus={onFocus}
-      onKeyDown={onKeyDown}
+      onKeyDown={handleKeyDown}
       {...dataAttributes}
     />
   )
