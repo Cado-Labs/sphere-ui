@@ -3,7 +3,7 @@
     [
       "@babel/preset-env",
       {
-        "targets": "defaults"
+        "targets": { "android": "98", "chrome": "96", "edge": "97", "firefox": "91", "ie": "11", "ios": "12.2", "opera": "82", "safari": "14.1", "samsung": "15" }
       }
     ],
     "@babel/preset-react"

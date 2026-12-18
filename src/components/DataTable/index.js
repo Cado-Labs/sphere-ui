@@ -2,12 +2,14 @@ import React from "react"
 import { DataTable as PrimeDataTable } from "primereact/datatable"
 import { locale } from "primereact/api"
 
+import { withOverlayScrolling } from "../../utils"
+
 const EMPTY_MESSAGE = {
   ru: "Ничего не найдено",
   en: "Nothing found",
 }
 
-export const DataTable = React.forwardRef(({
+export const DataTable = withOverlayScrolling(React.forwardRef(({
   id,
   value,
   header,
@@ -86,6 +88,7 @@ export const DataTable = React.forwardRef(({
   onRowMouseEnter,
   onRowMouseLeave,
   exportFunction,
+  cellMemo = false, // pre-10.9 behavior: cells re-render so column body callbacks stay fresh
   children,
   ...props
 }, ref) => {
@@ -174,8 +177,9 @@ export const DataTable = React.forwardRef(({
       onRowMouseEnter={onRowMouseEnter}
       onRowMouseLeave={onRowMouseLeave}
       exportFunction={exportFunction}
+      cellMemo={cellMemo}
     >
       {children}
     </PrimeDataTable>
   )
-})
+}), { hide: true })

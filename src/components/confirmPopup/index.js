@@ -1,4 +1,11 @@
-import { confirmPopup as primeConfirmPopup, ConfirmPopup } from "primereact/confirmpopup"
+import {
+  confirmPopup as primeConfirmPopup,
+  ConfirmPopup as PrimeConfirmPopup,
+} from "primereact/confirmpopup"
+
+import { withOverlayScrolling } from "../../utils"
+
+const ConfirmPopup = withOverlayScrolling(PrimeConfirmPopup, { hide: true })
 
 const confirmPopup = ({
   target,
