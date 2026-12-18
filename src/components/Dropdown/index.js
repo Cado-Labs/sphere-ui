@@ -3,7 +3,12 @@ import { Dropdown as PrimeDropdown } from "primereact/dropdown"
 import { locale } from "primereact/api"
 import { classNames as cn } from "primereact/utils"
 
-import { filterTooltipOptions, shouldFilterSelectOptions, pickDataAttributes } from "../../utils"
+import {
+  filterTooltipOptions,
+  shouldFilterSelectOptions,
+  pickDataAttributes,
+  withOverlayScrolling,
+} from "../../utils"
 
 const EMPTY_MESSAGE = {
   ru: "Ничего не найдено",
@@ -29,7 +34,7 @@ const collections = (() => {
   }
 })()
 
-export const Dropdown = React.forwardRef(({
+export const Dropdown = withOverlayScrolling(React.forwardRef(({
   id,
   name,
   value,
@@ -151,4 +156,4 @@ export const Dropdown = React.forwardRef(({
       {...dataAttributes}
     />
   )
-})
+}), { hide: true })

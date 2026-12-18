@@ -2,11 +2,16 @@ import React from "react"
 import { MultiSelect as PrimeMultiSelect } from "primereact/multiselect"
 import { locale } from "primereact/api"
 
-import { filterTooltipOptions, shouldFilterSelectOptions, pickDataAttributes } from "../../utils"
+import {
+  filterTooltipOptions,
+  shouldFilterSelectOptions,
+  pickDataAttributes,
+  withOverlayScrolling,
+} from "../../utils"
 
 import { LOCALES_BUTTONS_SET } from "./constants"
 
-export const MultiSelect = React.forwardRef(({
+export const MultiSelect = withOverlayScrolling(React.forwardRef(({
   options,
   value,
   onChange,
@@ -182,4 +187,4 @@ export const MultiSelect = React.forwardRef(({
       {...virtualScrollProps()}
     />
   )
-})
+}), { hide: true })

@@ -1,9 +1,9 @@
 import React from "react"
 import { OverlayPanel as PrimeOverlayPanel } from "primereact/overlaypanel"
 
-import { pickDataAttributes } from "../../utils"
+import { pickDataAttributes, withOverlayScrolling } from "../../utils"
 
-export const OverlayPanel = React.forwardRef(
+export const OverlayPanel = withOverlayScrolling(React.forwardRef(
   (
     {
       ariaCloseLabel,
@@ -40,4 +40,4 @@ export const OverlayPanel = React.forwardRef(
         {children}
       </PrimeOverlayPanel>
     )
-  })
+  }), { hide: false, keepProvider: true })

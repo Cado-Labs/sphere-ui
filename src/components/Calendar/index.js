@@ -1,56 +1,17 @@
 import React, { useEffect, useRef, useImperativeHandle } from "react"
 import { Calendar as PrimeCalendar } from "primereact/calendar"
 
+import { isSameValue, normalizeDate, parseDateTime } from "./parsing"
+
 const RANGE_SEPARATOR = " - "
-// Maximum number of digits per supported numeric format token (yy is a four-digit year)
-const FORMAT_TOKEN_SIZE = { d: 2, dd: 2, m: 2, mm: 2, yy: 4 }
 
 const isValidDate = date => date instanceof Date && !isNaN(date.getTime())
 
-// Strict parser for numeric formats made of d/dd, m/mm, yy and non-letter literals
-const parseNumericDate = (text, format) => {
-  if (typeof format !== "string" || format.includes("'")) {
-    return null
-  }
-
-  const parts = {}
-  let position = 0
-
-  const isParsed = (format.match(/[a-zA-Z]+|[^a-zA-Z]/g) || []).every(token => {
-    if (!/[a-zA-Z]/.test(token)) {
-      position += 1
-
-      return text[position - 1] === token
-    }
-
-    const size = FORMAT_TOKEN_SIZE[token]
-    const digits = size && !(token[0] in parts)
-      ? new RegExp(`^\\d{${token === "yy" ? size : 1},${size}}`).exec(text.slice(position))
-      : null
-
-    if (digits) {
-      parts[token[0]] = Number(digits[0])
-      position += digits[0].length
-    }
-
-    return Boolean(digits)
-  })
-
-  const { d: day, m: month, y: year } = parts
-
-  if (!isParsed || position !== text.length || !day || !month || !year || month > 12) {
-    return null
-  }
-
-  const date = new Date(year, month - 1, day)
-
-  return date.getFullYear() === year && date.getMonth() === month - 1 && date.getDate() === day
-    ? date
-    : null
-}
-
-// Returns [start, end] when both sides of a typed range parse, otherwise null
-const parseRange = (text, { dateFormat, parseDateTime }) => {
+// PrimeReact 10.9.9 cannot keep a typed range when the month/year navigators are on: it
+// throws while applying the navigator limits and passes the raw text (keepInvalid) or null
+// to onChange. Parse the range like 10.8.5 did and apply the limits to both dates.
+// Returns [start, end] or null when the text is not a range in the right order.
+const parseRange = (text, props) => {
   const tokens = text.split(RANGE_SEPARATOR).map(token => token.trim())
 
   if (tokens.length !== 2) {
@@ -58,11 +19,15 @@ const parseRange = (text, { dateFormat, parseDateTime }) => {
   }
 
   try {
-    const range = tokens.map(token => (
-      parseDateTime ? parseDateTime(token) : parseNumericDate(token, dateFormat)
-    ))
+    const range = tokens.map(token => parseDateTime(token, props))
 
-    return range.every(isValidDate) ? range : null
+    if (!range.every(isValidDate)) {
+      return null
+    }
+
+    range.forEach(date => normalizeDate(date, props))
+
+    return range[1] >= range[0] ? range : null
   } catch (error) {
     return null
   }
@@ -73,6 +38,8 @@ export const Calendar = React.forwardRef((props, ref) => {
   const typedRef = useRef(null)
   const changeFromInputRef = useRef(false)
   const valueRef = useRef(props.value)
+  const pendingInputRef = useRef(null)
+  const changeEventRef = useRef(null)
 
   useImperativeHandle(ref, () => calendarRef?.current)
 
@@ -94,8 +61,10 @@ export const Calendar = React.forwardRef((props, ref) => {
   // while the field is focused. The text is kept for a value change produced by the input
   // itself (see handleChange) and dropped for any other change (overlay selection, presets,
   // clear, form reset, programmatic update), on blur and when the field is not focused.
+  // Values are compared by content: a parent rerender with a new array or date object
+  // holding the same dates is not a value change.
   useEffect(() => {
-    if (valueRef.current !== props.value) {
+    if (!isSameValue(valueRef.current, props.value)) {
       valueRef.current = props.value
 
       if (!changeFromInputRef.current) {
@@ -123,11 +92,77 @@ export const Calendar = React.forwardRef((props, ref) => {
     }
   })
 
+  // PrimeReact 10.9.9 rejects a typed time equal to minDate or maxDate to the second when
+  // seconds are shown and milliseconds are not (its isSelectableTime treats the equal second as
+  // out of range); 10.8.5 accepted it. Accept such a time like 10.9.9 accepts any other.
+  const acceptBoundaryTime = event => {
+    const { minDate, maxDate } = props
+    const isSingle = !props.selectionMode || props.selectionMode === "single"
+
+    if (
+      changeEventRef.current === event || !props.onChange || !isSingle || !props.showTime ||
+      props.timeOnly || !props.showSeconds || props.showMillisec ||
+      props.disabledDates || props.enabledDates || props.disabledDays
+    ) {
+      return
+    }
+
+    let date = null
+
+    try {
+      date = parseDateTime(event.target.value, props)
+    } catch (error) {
+      return
+    }
+
+    const second = time => Math.floor(time.getTime() / 1000)
+    const isBoundary = bound => isValidDate(bound) && second(bound) === second(date)
+
+    if (
+      !isValidDate(date) || !(isBoundary(minDate) || isBoundary(maxDate)) ||
+      (minDate && date < minDate) || (maxDate && date > maxDate)
+    ) {
+      return
+    }
+
+    normalizeDate(date, props)
+
+    const value = new Date(date.getTime())
+
+    handleChange({
+      originalEvent: event,
+      value,
+      stopPropagation: () => event.stopPropagation(),
+      preventDefault: () => event.preventDefault(),
+      target: { name: props.name, id: props.id, value },
+    })
+    calendarRef.current?.updateViewDate?.(event, date)
+  }
+
+  // PrimeReact 10.9.9 calls onInput twice for typed text, before parsing it and after it, and
+  // also for a mask update (a native event). 10.8.5 called it once per typed text, after
+  // onChange, and not for a mask update. Pass on only the call after parsing.
   const handleInput = event => {
     if (event?.target && event.target === getInput()) {
       const { value, selectionStart, selectionEnd } = event.target
 
       typedRef.current = { value, selectionStart, selectionEnd }
+    }
+
+    if (!event?.nativeEvent) {
+      return
+    }
+
+    if (pendingInputRef.current !== event) {
+      pendingInputRef.current = event
+
+      return
+    }
+
+    pendingInputRef.current = null
+
+    if (event.target === getInput()) {
+      acceptBoundaryTime(event)
     }
 
     if (props.onInput) {
@@ -172,12 +207,28 @@ export const Calendar = React.forwardRef((props, ref) => {
     }
   }
 
+  // 10.8.5 also selected a date typed into the field (onSelect with the date, or the start of
+  // a range); 10.9.9 only calls onChange for it
   const handleChange = event => {
-    const target = event?.originalEvent?.target
+    const originalEvent = event?.originalEvent
+    const fromInput = Boolean(originalEvent?.target) && originalEvent.target === getInput()
+    const changeEvent = props.selectionMode === "range" ? getRangeEvent(event) : event
+    const selected = Array.isArray(changeEvent?.value) ? changeEvent.value[0] : changeEvent?.value
 
-    changeFromInputRef.current = Boolean(target) && target === getInput()
-    props.onChange(props.selectionMode === "range" ? getRangeEvent(event) : event)
+    changeFromInputRef.current = fromInput
+    changeEventRef.current = fromInput ? originalEvent : null
+    props.onChange(changeEvent)
+
+    if (fromInput && props.onSelect && isValidDate(selected)) {
+      props.onSelect({ originalEvent, value: selected })
+    }
   }
+
+  // PrimeReact 10.9.9 finds the time anywhere in the text (112:34 gives 12:34) and parses
+  // "24.05.2024 12:3" as midnight; 10.8.5 required the whole text to match the format.
+  const parseTypedDateTime = !props.parseDateTime && (props.showTime || props.timeOnly)
+    ? text => parseDateTime(text, props)
+    : props.parseDateTime
 
   const handleFocus = () => {
     if (props.onFocus) {
@@ -232,6 +283,7 @@ export const Calendar = React.forwardRef((props, ref) => {
       {...props}
       ref={calendarRef}
       onChange={props.onChange ? handleChange : undefined}
+      parseDateTime={parseTypedDateTime}
       onInput={handleInput}
       onBlur={handleBlur}
       onFocus={handleFocus}

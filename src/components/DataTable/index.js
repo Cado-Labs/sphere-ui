@@ -2,12 +2,14 @@ import React from "react"
 import { DataTable as PrimeDataTable } from "primereact/datatable"
 import { locale } from "primereact/api"
 
+import { withOverlayScrolling } from "../../utils"
+
 const EMPTY_MESSAGE = {
   ru: "Ничего не найдено",
   en: "Nothing found",
 }
 
-export const DataTable = React.forwardRef(({
+export const DataTable = withOverlayScrolling(React.forwardRef(({
   id,
   value,
   header,
@@ -180,4 +182,4 @@ export const DataTable = React.forwardRef(({
       {children}
     </PrimeDataTable>
   )
-})
+}), { hide: true })

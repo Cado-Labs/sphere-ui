@@ -1,4 +1,4 @@
-import React from "react"
+import React, { useEffect, useImperativeHandle, useRef } from "react"
 import { InputNumber as PrimeInputNumber } from "primereact/inputnumber"
 
 import { filterTooltipOptions, pickDataAttributes } from "../../utils"
@@ -52,6 +52,14 @@ export const InputNumber = React.forwardRef(({
   const filteredTooltipOptions = filterTooltipOptions(tooltipOptions)
   const dataAttributes = pickDataAttributes(props)
 
+  const inputNumberRef = useRef(null)
+  const pasteRef = useRef(null)
+
+  useImperativeHandle(ref, () => inputNumberRef.current)
+
+  const getInput = () => inputNumberRef.current?.getInput?.()
+  const minusAllowed = min === null || min === undefined || min === "" || min < 0
+
   // PrimeReact 10.9 also calls onChange from effects (value/locale/format changes)
   // with originalEvent: null; consumers expect onChange only for user events
   const handleChange = onChange && (event => {
@@ -60,15 +68,58 @@ export const InputNumber = React.forwardRef(({
     }
   })
 
+  // PrimeReact 10.9 pastes a fractional number straight into the field and reports it through
+  // onValueChange only, without the minus check. 10.8.5 ignored a negative number when minus
+  // is not allowed and otherwise reported the pasted number through onChange; min/max were
+  // applied on blur. Restore that sequence.
+  const handlePastedFraction = event => {
+    const input = getInput()
+    const before = pasteRef.current
+
+    pasteRef.current = null
+
+    if (event.value < 0 && !minusAllowed) {
+      if (input && before) {
+        input.value = before.value
+
+        if (typeof input.selectionStart === "number") {
+          input.setSelectionRange(before.selectionStart, before.selectionEnd)
+        }
+      }
+
+      return
+    }
+
+    if (!before || !input || before.value !== input.value) {
+      handleChange?.({ originalEvent: event.originalEvent, value: event.value })
+    }
+  }
+
+  // PrimeReact 10.9 calls onValueChange from the value effect for every external value change
+  // (originalEvent: null); 10.8.5 did it only when the value was corrected by min/max.
+  const handleValueChange = event => {
+    const originalEvent = event?.originalEvent
+
+    if (originalEvent?.type === "paste") {
+      handlePastedFraction(event)
+    } else if (originalEvent || event?.value !== value) {
+      onValueChange?.(event)
+    }
+  }
+
   // PrimeReact 10.9 turns "-" typed into an empty field into "0"; restore the 10.8.5
-  // outcome (field shows "-", onChange gets "-") for exactly this case
+  // outcome (field shows "-", onChange gets "-") for exactly this case. A native number
+  // input cannot show "-" alone or move the caret, so it keeps PrimeReact's handling.
   const handleKeyDown = event => {
     onKeyDown?.(event)
 
     const input = event.target
-    const minusAllowed = min === null || min === undefined || min === "" || min < 0
+    const isTextInput = typeof input.selectionStart === "number"
 
-    if (!event.defaultPrevented && event.key === "-" && minusAllowed && !input.value.trim()) {
+    if (
+      !event.defaultPrevented && event.key === "-" && minusAllowed && isTextInput &&
+      !input.value.trim()
+    ) {
       event.preventDefault()
       input.value = "-"
       input.setSelectionRange(1, 1)
@@ -76,9 +127,44 @@ export const InputNumber = React.forwardRef(({
     }
   }
 
+  // Remember the field before a paste: PrimeReact 10.9 overwrites it before reporting the value
+  useEffect(() => {
+    const input = getInput()
+
+    if (!input) {
+      return undefined
+    }
+
+    const rememberField = () => {
+      pasteRef.current = {
+        value: input.value,
+        selectionStart: input.selectionStart,
+        selectionEnd: input.selectionEnd,
+      }
+    }
+
+    input.addEventListener("paste", rememberField)
+
+    return () => input.removeEventListener("paste", rememberField)
+  }, [])
+
+  // PrimeReact 10.9 ignores a typed decimal separator when inputMode resolves to "numeric"
+  // and min, max, prefix and suffix are all falsy (min={0}); 10.8.5 accepted it. PrimeReact
+  // gets inputMode "decimal" for that check, the field keeps the 10.8.5 inputmode attribute.
+  const nativeInputMode = inputMode ||
+    (mode === "decimal" && !minFractionDigits ? "numeric" : "decimal")
+
+  useEffect(() => {
+    const input = getInput()
+
+    if (input && input.getAttribute("inputmode") !== nativeInputMode) {
+      input.setAttribute("inputmode", nativeInputMode)
+    }
+  })
+
   return (
     <PrimeInputNumber
-      ref={ref}
+      ref={inputNumberRef}
       value={value}
       inputRef={inputRef}
       format={format}
@@ -100,7 +186,7 @@ export const InputNumber = React.forwardRef(({
       required={required}
       tabIndex={tabIndex}
       pattern={pattern}
-      inputMode={inputMode}
+      inputMode="decimal"
       placeholder={placeholder}
       mode={mode}
       currency={currency}
@@ -117,7 +203,7 @@ export const InputNumber = React.forwardRef(({
       tooltip={tooltip}
       tooltipOptions={filteredTooltipOptions}
       ariaLabelledBy={ariaLabelledBy}
-      onValueChange={onValueChange}
+      onValueChange={handleValueChange}
       onChange={handleChange}
       onBlur={onBlur}
       onFocus={onFocus}
