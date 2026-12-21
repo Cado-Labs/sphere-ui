@@ -11,7 +11,7 @@ contents:
 preparation:
   title: Preparation
   tools: "Before contributing to sphere-ui, you should make sure you have the following tools installed:"
-  node: Node.js v16 or above. Installation through a package manager using
+  node: Node.js v18 or above. Installation through a package manager using
 clone:
   title: Clone repositories
   goToGithub: Go to your GitHub Repositories.

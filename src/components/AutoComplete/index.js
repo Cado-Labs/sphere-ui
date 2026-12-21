@@ -1,7 +1,9 @@
 import React from "react"
 import { AutoComplete as PrimeAutoComplete } from "primereact/autocomplete"
 
-export const AutoComplete = React.forwardRef(({
+import { withOverlayScrolling } from "../../utils"
+
+export const AutoComplete = withOverlayScrolling(React.forwardRef(({
   ...props
 }, ref) => {
   return (
@@ -10,4 +12,4 @@ export const AutoComplete = React.forwardRef(({
       {...props}
     />
   )
-})
+}), { hide: true })
