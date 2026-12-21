@@ -2,7 +2,7 @@ name: deploy
 
 on:
   release:
-    types: [created]
+    types: [published]
 
 jobs:
   deploy-sphere:
@@ -21,7 +21,13 @@ jobs:
         run: yarn install --frozen-lockfile
 
       - name: Publish package to NPM
-        run: npm publish --access=public
+        run: |
+          package_version=$(node -p 'require("./package.json").version')
+          case "${package_version%%+*}" in
+            *-*) dist_tag=next ;;
+            *)   dist_tag=latest ;;
+          esac
+          npm publish --access=public --tag "$dist_tag"
         env:
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
 
