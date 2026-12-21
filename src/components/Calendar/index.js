@@ -39,6 +39,7 @@ export const Calendar = React.forwardRef((props, ref) => {
   const changeFromInputRef = useRef(false)
   const valueRef = useRef(props.value)
   const pendingInputRef = useRef(null)
+  const passedInputsRef = useRef(null)
   const changeEventRef = useRef(null)
 
   useImperativeHandle(ref, () => calendarRef?.current)
@@ -139,9 +140,28 @@ export const Calendar = React.forwardRef((props, ref) => {
     calendarRef.current?.updateViewDate?.(event, date)
   }
 
+  const finishInput = event => {
+    passedInputsRef.current = passedInputsRef.current || new WeakMap()
+
+    if (passedInputsRef.current.has(event)) {
+      return
+    }
+
+    passedInputsRef.current.set(event, true)
+
+    if (event.target === getInput()) {
+      acceptBoundaryTime(event)
+    }
+
+    if (props.onInput) {
+      props.onInput(event)
+    }
+  }
+
   // PrimeReact 10.9.9 calls onInput twice for typed text, before parsing it and after it, and
   // also for a mask update (a native event). 10.8.5 called it once per typed text, after
-  // onChange, and not for a mask update. Pass on only the call after parsing.
+  // onChange, and not for a mask update. Pass on only the call after parsing; if PrimeReact
+  // calls it only once, pass it on right after the event is handled.
   const handleInput = event => {
     if (event?.target && event.target === getInput()) {
       const { value, selectionStart, selectionEnd } = event.target
@@ -156,18 +176,13 @@ export const Calendar = React.forwardRef((props, ref) => {
     if (pendingInputRef.current !== event) {
       pendingInputRef.current = event
 
+      Promise.resolve().then(() => finishInput(event))
+
       return
     }
 
     pendingInputRef.current = null
-
-    if (event.target === getInput()) {
-      acceptBoundaryTime(event)
-    }
-
-    if (props.onInput) {
-      props.onInput(event)
-    }
+    finishInput(event)
   }
 
   const handleBlur = event => {
@@ -219,6 +234,12 @@ export const Calendar = React.forwardRef((props, ref) => {
     changeEventRef.current = fromInput ? originalEvent : null
     props.onChange(changeEvent)
 
+    // A range parsed here never reached PrimeReact's view update: show its start month as 10.8.5
+    // did (onViewDateChange for DatePicker)
+    if (changeEvent !== event && originalEvent) {
+      calendarRef.current?.updateViewDate?.(originalEvent, new Date(changeEvent.value[0].getTime()))
+    }
+
     if (fromInput && props.onSelect && isValidDate(selected)) {
       props.onSelect({ originalEvent, value: selected })
     }
@@ -262,7 +283,8 @@ export const Calendar = React.forwardRef((props, ref) => {
         return
       }
 
-      if (isPage || scrolled.contains?.(getInput())) {
+      // The input itself scrolls its text when it does not fit; that is not a page scroll
+      if (isPage || (scrolled !== getInput() && scrolled.contains?.(getInput()))) {
         calendarRef.current?.hide?.()
       }
     }

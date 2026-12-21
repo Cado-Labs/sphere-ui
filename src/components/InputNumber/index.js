@@ -91,8 +91,26 @@ export const InputNumber = React.forwardRef(({
     }
 
     if (!before || !input || before.value !== input.value) {
-      handleChange?.({ originalEvent: event.originalEvent, value: event.value })
+      handleChange?.({ originalEvent: event.originalEvent, value: roundAsShown(event.value) })
     }
+  }
+
+  // The field shows the pasted number rounded by the formatter (maxFractionDigits, currency);
+  // 10.8.5 passed that rounded number to onChange
+  const roundAsShown = number => {
+    const formatter = format && inputNumberRef.current?.getFormatter?.()
+
+    if (!formatter?.formatToParts) {
+      return number
+    }
+
+    const PARTS = { integer: null, fraction: null, decimal: ".", minusSign: "-" }
+    const text = formatter.formatToParts(number)
+      .map(({ type, value: part }) => (type in PARTS ? PARTS[type] ?? part : ""))
+      .join("")
+    const rounded = Number(text)
+
+    return text && Number.isFinite(rounded) ? rounded : number
   }
 
   // PrimeReact 10.9 calls onValueChange from the value effect for every external value change
