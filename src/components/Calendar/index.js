@@ -55,7 +55,56 @@ export const Calendar = React.forwardRef((props, ref) => {
     }
   }
 
+  const refocusRef = useRef(false)
+
   useEffect(() => removeScrollListener, [])
+
+  // On Escape PrimeReact 10.9.9 hides the overlay, returns the focus to the field and skips the
+  // next focus event. A field that already has the focus gets no such event, so the next real
+  // focus is skipped: the overlay does not open or keeps the focus inside, and onFocus is not
+  // called. Give PrimeReact the event it waits for. onShow comes only after the opening
+  // animation, so the state of the overlay is read when the key is pressed.
+  useEffect(() => {
+    const isOpen = () => {
+      const overlay = calendarRef.current?.getOverlay?.()
+
+      return Boolean(overlay?.isConnected) && !overlay.className.includes("connected-overlay-exit")
+    }
+
+    const handleEscape = event => {
+      const input = getInput()
+
+      if (event.key !== "Escape" || !input || document.activeElement !== input || !isOpen()) {
+        return
+      }
+
+      setTimeout(() => {
+        if (document.activeElement === input && !isOpen()) {
+          refocusRef.current = true
+          input.dispatchEvent(new FocusEvent("focusin", { bubbles: true }))
+          refocusRef.current = false
+        }
+      }, 0)
+    }
+
+    // PrimeReact 10.9.9 also opens the overlay on a click in the field that already has the focus
+    // and moves the focus inside; return it to the field as after opening on focus
+    const handleClick = event => {
+      const input = getInput()
+
+      if (input && event.target === input && !isOpen()) {
+        setTimeout(() => calendarRef.current?.focus?.(), 0)
+      }
+    }
+
+    document.addEventListener("keydown", handleEscape, true)
+    document.addEventListener("click", handleClick, true)
+
+    return () => {
+      document.removeEventListener("keydown", handleEscape, true)
+      document.removeEventListener("click", handleClick, true)
+    }
+  }, [])
 
   // PrimeReact 10.9.9 rewrites the field on every value change, even while the user types.
   // Remember the typed text and put it back after PrimeReact's own effects
@@ -252,6 +301,10 @@ export const Calendar = React.forwardRef((props, ref) => {
     : props.parseDateTime
 
   const handleFocus = () => {
+    if (refocusRef.current) {
+      return
+    }
+
     if (props.onFocus) {
       props.onFocus()
     }

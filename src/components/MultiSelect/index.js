@@ -50,6 +50,8 @@ export const MultiSelect = withOverlayScrolling(React.forwardRef(({
   inputRef,
   virtualizationThreshold = 30,
   itemSize = 35,
+  // PrimeReact 10.9 waits 300 ms by default, 10.8.5 filtered at once
+  filterDelay = 0,
   ...props
 }, ref) => {
   const filteredTooltipOptions = filterTooltipOptions(tooltipOptions)
@@ -158,6 +160,7 @@ export const MultiSelect = withOverlayScrolling(React.forwardRef(({
       onSelectAll={onSelectAll}
       filter={hasFilter}
       filterBy={filterBy}
+      filterDelay={filterDelay}
       selectAll={false}
       showSelectAll={false}
       panelHeaderTemplate={renderHeader()}

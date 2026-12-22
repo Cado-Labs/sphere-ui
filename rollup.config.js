@@ -15,6 +15,41 @@ const themes = [
   "cyan",
 ]
 
+// PrimeReact 10.9.9 forgets a click inside OverlayPanel, ConfirmPopup and the DataTable filter
+// menu only on the next click outside, so that click does not close the overlay. 10.8.5 forgot it
+// right after the click. PrimeReact is bundled, so restore that here; fail on another version.
+const CLICKED_FLAGS = {
+  overlaypanel: "isPanelClicked",
+  confirmpopup: "isPanelClicked",
+  datatable: "selfClick",
+}
+
+const forgetClickInsideOverlay = () => ({
+  name: "forget-click-inside-overlay",
+  transform: (code, id) => {
+    const name = id.match(/primereact\/(\w+)\/\1\.esm\.js$/)?.[1]
+    const flag = CLICKED_FLAGS[name]
+
+    if (!flag) return null
+
+    const pattern = new RegExp(
+      `if \\(valid\\) \\{\\s+if \\(type === 'outside'\\) \\{(?=[^}]+!${flag}\\.current)`,
+      "g",
+    )
+
+    if (code.match(pattern)?.length !== 1) {
+      throw new Error(`PrimeReact ${name} has changed, check forgetClickInsideOverlay`)
+    }
+
+    return {
+      code: code.replace(pattern, match => (
+        `if (!valid && type === 'outside') { ${flag}.current = false; }\n${match}`
+      )),
+      map: null,
+    }
+  },
+})
+
 const mode = ["dark", "light"]
 
 const createConfig = (input, output) => ({
@@ -29,6 +64,7 @@ const createConfig = (input, output) => ({
     nodeResolve({
       extensions: [".js"],
     }),
+    forgetClickInsideOverlay(),
     json(),
     babel({ babelHelpers: "runtime", plugins: ["@babel/plugin-transform-runtime"] }),
     commonjs(),

@@ -81,7 +81,41 @@ export const Dropdown = withOverlayScrolling(React.forwardRef(({
   const hasFilter = filter ?? shouldFilterSelectOptions(options)
   const dataAttributes = pickDataAttributes(props)
 
+  const openRef = useRef(false)
+  const silentResetRef = useRef(false)
+  const isEmpty = !options || options.length === 0
+
+  // PrimeReact 10.8.5 dropped the filter text once the options became empty, without calling
+  // onFilter; 10.9.9 keeps it, so a list reloaded while closed opens with the previous search.
+  // The text typed into an open list stays. PrimeReact resets the filter only through clear(),
+  // which also calls onChange; both callbacks are kept from the consumer.
+  const forgetFilter = () => {
+    silentResetRef.current = true
+    dropdownRef.current?.clear?.()
+    silentResetRef.current = false
+  }
+
+  useEffect(() => {
+    if (hasFilter && isEmpty && !openRef.current) {
+      forgetFilter()
+    }
+  }, [hasFilter, isEmpty])
+
+  const handleFilter = event => {
+    if (!silentResetRef.current) {
+      onFilter?.(event)
+    }
+  }
+
+  const handleChange = event => {
+    if (!silentResetRef.current) {
+      onChange?.(event)
+    }
+  }
+
   const handleShow = event => {
+    openRef.current = true
+
     const current = dropdownRef?.current
     if (current) {
       collections.hide(current)
@@ -97,6 +131,12 @@ export const Dropdown = withOverlayScrolling(React.forwardRef(({
   }
 
   const handleHide = () => {
+    openRef.current = false
+
+    if (hasFilter && isEmpty) {
+      forgetFilter()
+    }
+
     if (dropdownRef?.current) {
       collections.remove(dropdownRef.current)
     }
@@ -130,6 +170,7 @@ export const Dropdown = withOverlayScrolling(React.forwardRef(({
       className={dropdownClassName}
       filter={hasFilter}
       filterBy={filterBy}
+      filterDelay={0}
       placeholder={placeholder}
       required={required}
       disabled={disabled}
@@ -145,14 +186,14 @@ export const Dropdown = withOverlayScrolling(React.forwardRef(({
       tooltip={tooltip}
       tooltipOptions={filteredTooltipOptions}
       showFilterClear
-      onChange={onChange}
+      onChange={handleChange}
       onFocus={onFocus}
       onBlur={onBlur}
       onMouseDown={onMouseDown}
       onContextMenu={onContextMenu}
       onShow={handleShow}
       onHide={handleHide}
-      onFilter={onFilter}
+      onFilter={handleFilter}
       {...dataAttributes}
     />
   )
