@@ -50,6 +50,30 @@ const forgetClickInsideOverlay = () => ({
   },
 })
 
+// PrimeReact 10.9.9 returns the focus to the Calendar field after Escape and skips the focus event
+// this causes. A field that already has the focus gets no such event, so the next real focus is
+// skipped instead: the overlay does not open and onFocus is not called.
+const skipOnlyOwnCalendarFocus = () => ({
+  name: "skip-only-own-calendar-focus",
+  transform: (code, id) => {
+    if (!/primereact\/calendar\/calendar\.esm\.js$/.test(id)) return null
+
+    const pattern = /ignoreFocusFunctionality\.current = true;/g
+
+    if (code.match(pattern)?.length !== 1) {
+      throw new Error("PrimeReact calendar has changed, check skipOnlyOwnCalendarFocus")
+    }
+
+    return {
+      code: code.replace(
+        pattern,
+        "ignoreFocusFunctionality.current = document.activeElement !== inputRef.current;",
+      ),
+      map: null,
+    }
+  },
+})
+
 const mode = ["dark", "light"]
 
 const createConfig = (input, output) => ({
@@ -65,6 +89,7 @@ const createConfig = (input, output) => ({
       extensions: [".js"],
     }),
     forgetClickInsideOverlay(),
+    skipOnlyOwnCalendarFocus(),
     json(),
     babel({ babelHelpers: "runtime", plugins: ["@babel/plugin-transform-runtime"] }),
     commonjs(),
@@ -73,10 +98,10 @@ const createConfig = (input, output) => ({
       targets: themes.flatMap(theme =>
         mode.map(type => ({
           src: `node_modules/primereact/resources/themes/lara-${type}-${theme}/*`,
-          dest: `dist/themes/${type}/${theme}`
-        }))
-      )
-    })
+          dest: `dist/themes/${type}/${theme}`,
+        })),
+      ),
+    }),
   ],
 })
 
