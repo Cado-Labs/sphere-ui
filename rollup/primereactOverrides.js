@@ -53,6 +53,25 @@ const overrides = [
     ),
   },
 
+  // PrimeReact 10.9.9 closes the list on Enter without selecting an option whose value is null,
+  // for example "All" in a filter. 10.8.5 selected it, as a click does. The check is kept for a
+  // focused option that is no longer in the list.
+  {
+    name: "select an option with a null value on Enter",
+    components: ["dropdown"],
+    pattern: /if \(optionValue == null \|\| optionValue == undefined\) \{/g,
+    replace: "if (focusedOption === undefined) {",
+  },
+
+  // PrimeReact 10.9.9 shows the empty message of a table that is still loading. 10.8.5 left the
+  // table body empty until the loading was over.
+  {
+    name: "do not show the empty message while the table is loading",
+    components: ["datatable"],
+    pattern: /var createEmptyContent = function createEmptyContent\(\) \{/g,
+    replace: match => `${match}\n    if (props.loading) return null;`,
+  },
+
   // PrimeReact 10.9.9 opens the nodes found by the search through onToggle, again after every new
   // `value`: a parent that builds `value` on render and stores `expandedKeys` re-renders
   // endlessly, and the nodes stay open once the search is cleared. 10.8.5 marked its own copies
