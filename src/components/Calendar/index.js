@@ -57,24 +57,6 @@ export const Calendar = React.forwardRef((props, ref) => {
 
   useEffect(() => removeScrollListener, [])
 
-  // PrimeReact 10.9.9 also opens the overlay on a click in the field that already has the focus
-  // and moves the focus inside; return it to the field as after opening on focus
-  useEffect(() => {
-    const handleClick = event => {
-      const input = getInput()
-      const overlay = calendarRef.current?.getOverlay?.()
-      const isOpen = overlay?.isConnected && !overlay.className.includes("connected-overlay-exit")
-
-      if (input && event.target === input && !isOpen) {
-        setTimeout(() => calendarRef.current?.focus?.(), 0)
-      }
-    }
-
-    document.addEventListener("click", handleClick, true)
-
-    return () => document.removeEventListener("click", handleClick, true)
-  }, [])
-
   // PrimeReact 10.9.9 rewrites the field on every value change, even while the user types.
   // Remember the typed text and put it back after PrimeReact's own effects
   // while the field is focused. The text is kept for a value change produced by the input

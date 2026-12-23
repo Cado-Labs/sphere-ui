@@ -81,46 +81,7 @@ export const Dropdown = withOverlayScrolling(React.forwardRef(({
   const hasFilter = filter ?? shouldFilterSelectOptions(options)
   const dataAttributes = pickDataAttributes(props)
 
-  const openRef = useRef(false)
-  const staleFilterRef = useRef(false)
-  const silentResetRef = useRef(false)
-  const isEmpty = !options || options.length === 0
-
-  // PrimeReact 10.8.5 dropped the filter text once the options became empty, without calling
-  // onFilter; 10.9.9 keeps it, so a list reloaded while closed opens with the previous search.
-  // The text typed into an open list stays. PrimeReact resets the filter only through clear(),
-  // which also calls onChange; both callbacks are kept from the consumer. clear() does it only for
-  // a list with the search on, and an empty list may have it off, so wait until it is on again.
-  const forgetStaleFilter = () => {
-    if (isEmpty && !openRef.current) {
-      staleFilterRef.current = true
-    }
-
-    if (hasFilter && staleFilterRef.current) {
-      staleFilterRef.current = false
-      silentResetRef.current = true
-      dropdownRef.current?.clear?.()
-      silentResetRef.current = false
-    }
-  }
-
-  useEffect(forgetStaleFilter, [hasFilter, isEmpty])
-
-  const handleFilter = event => {
-    if (!silentResetRef.current) {
-      onFilter?.(event)
-    }
-  }
-
-  const handleChange = event => {
-    if (!silentResetRef.current) {
-      onChange?.(event)
-    }
-  }
-
   const handleShow = event => {
-    openRef.current = true
-
     const current = dropdownRef?.current
     if (current) {
       collections.hide(current)
@@ -136,9 +97,6 @@ export const Dropdown = withOverlayScrolling(React.forwardRef(({
   }
 
   const handleHide = () => {
-    openRef.current = false
-    forgetStaleFilter()
-
     if (dropdownRef?.current) {
       collections.remove(dropdownRef.current)
     }
@@ -188,14 +146,14 @@ export const Dropdown = withOverlayScrolling(React.forwardRef(({
       tooltip={tooltip}
       tooltipOptions={filteredTooltipOptions}
       showFilterClear
-      onChange={handleChange}
+      onChange={onChange}
       onFocus={onFocus}
       onBlur={onBlur}
       onMouseDown={onMouseDown}
       onContextMenu={onContextMenu}
       onShow={handleShow}
       onHide={handleHide}
-      onFilter={handleFilter}
+      onFilter={onFilter}
       {...dataAttributes}
     />
   )

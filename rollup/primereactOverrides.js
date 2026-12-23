@@ -1,50 +1,121 @@
 // PrimeReact is bundled into dist. The overrides below change its code during the build where the
-// cause is an internal ref that props and refs do not reach. They restore the 10.8.5 behavior.
+// cause is internal state that props and refs do not reach. They restore the 10.8.5 behavior.
 //
-// On a PrimeReact update the build fails if the code below is not found. Check whether the
-// problem is still there, then update the override or delete it.
+// On a PrimeReact update the build fails if a component or the code below is not found. Check
+// whether the problem is still there, then update the override or delete it.
 // Components imported directly from "primereact" do not get these overrides.
 
-const createOverride = ({ name, components, pattern, replace }) => ({
-  name,
-  transform: (code, id) => {
-    const component = id.match(/primereact\/(\w+)\/\1\.esm\.js$/)?.[1]
-
-    if (!components.includes(component)) return null
-
-    if (code.match(pattern)?.length !== 1) {
-      throw new Error(`PrimeReact ${component} has changed, check the override "${name}"`)
-    }
-
-    return { code: code.replace(pattern, replace), map: null }
+const overrides = [
+  // PrimeReact 10.9.9 forgets a click inside the overlay only on the next click outside, so that
+  // click does not close the overlay. 10.8.5 forgot it right after the click.
+  // In datatable this is the column filter menu.
+  {
+    name: "forget a click inside the overlay",
+    components: ["overlaypanel", "confirmpopup", "datatable"],
+    pattern: new RegExp(
+      /if \(valid\) \{\s+if \(type === 'outside'\) \{/.source +
+      /(?=[^}]+!(isPanelClicked|selfClick)\.current)/.source,
+      "g",
+    ),
+    replace: (match, flag) => (
+      `if (!valid && type === 'outside') { ${flag}.current = false; }\n${match}`
+    ),
   },
-})
 
-// OverlayPanel, ConfirmPopup and the DataTable column filter menu.
-// PrimeReact 10.9.9 forgets a click inside the overlay only on the next click outside, so that
-// click does not close the overlay. 10.8.5 forgot it right after the click.
-const forgetClickInsideOverlay = createOverride({
-  name: "forget-click-inside-overlay",
-  components: ["overlaypanel", "confirmpopup", "datatable"],
-  pattern: new RegExp(
-    /if \(valid\) \{\s+if \(type === 'outside'\) \{/.source +
-    /(?=[^}]+!(isPanelClicked|selfClick)\.current)/.source,
-    "g",
-  ),
-  replace: (match, flag) => (
-    `if (!valid && type === 'outside') { ${flag}.current = false; }\n${match}`
-  ),
-})
+  // PrimeReact 10.9.9 returns the focus to the field after Escape and skips the focus event this
+  // causes. A field that already has the focus gets no such event, so the next real focus is
+  // skipped instead: the overlay does not open and onFocus is not called.
+  {
+    name: "skip only the focus event caused by Escape",
+    components: ["calendar"],
+    pattern: /ignoreFocusFunctionality\.current = true;/g,
+    replace: "ignoreFocusFunctionality.current = document.activeElement !== inputRef.current;",
+  },
 
-// Calendar.
-// PrimeReact 10.9.9 returns the focus to the field after Escape and skips the focus event this
-// causes. A field that already has the focus gets no such event, so the next real focus is
-// skipped instead: the overlay does not open and onFocus is not called.
-const skipOnlyOwnCalendarFocus = createOverride({
-  name: "skip-only-own-calendar-focus",
-  components: ["calendar"],
-  pattern: /ignoreFocusFunctionality\.current = true;/g,
-  replace: "ignoreFocusFunctionality.current = document.activeElement !== inputRef.current;",
-})
+  // PrimeReact 10.9.9 also opens the overlay on a click in the field that already has the focus,
+  // and the overlay takes the focus: a date being typed is lost. 10.8.5 opened it only on focus.
+  {
+    name: "do not open the calendar on a click",
+    components: ["calendar"],
+    pattern: /onClick: onInputClick,/g,
+    replace: "",
+  },
 
-export const primereactOverrides = [forgetClickInsideOverlay, skipOnlyOwnCalendarFocus]
+  // PrimeReact 10.8.5 dropped the search text once the options became empty. 10.9.9 keeps it, so
+  // a reloaded list opens with the previous search.
+  {
+    name: "drop the search text when the options are empty",
+    components: ["dropdown"],
+    pattern: /(?<=useUpdateEffect\(function \(\) \{\s+)updateInputField\(\);/g,
+    replace: match => (
+      `if (filterState && (!props.options || props.options.length === 0)) { setFilterState(''); }
+      ${match}`
+    ),
+  },
+
+  // PrimeReact 10.9.9 opens the nodes found by the search through onToggle, again after every new
+  // `value`: a parent that builds `value` on render and stores `expandedKeys` re-renders
+  // endlessly, and the nodes stay open once the search is cleared. 10.8.5 marked its own copies
+  // of the nodes as expanded and did not call onToggle.
+  {
+    name: "mark the found nodes as expanded",
+    components: ["tree"],
+    pattern: /currentFilterExpandedKeys\.current\[node\.key\] = true;/g,
+    replace: "node.expanded = true;",
+  },
+  {
+    name: "show the found nodes as expanded",
+    components: ["tree"],
+    pattern: /!isFiltering && props\.node\.expanded/g,
+    replace: "props.node.expanded",
+  },
+  {
+    name: "do not call onToggle for the search",
+    components: ["tree"],
+    pattern: /onToggle\(\{\s+originalEvent: null,[^}]+\}\);/g,
+    replace: "",
+  },
+
+  // PrimeReact 10.9.9 also searches when `value` is null and throws
+  {
+    name: "do not search in a tree without a value",
+    components: ["tree"],
+    pattern: /if \(!filterChanged\.current\) return;/g,
+    replace: "if (!filterChanged.current || !props.value) return;",
+  },
+]
+
+const getComponent = id => id.match(/primereact\/(\w+)\/\1\.esm\.js$/)?.[1]
+
+export const primereactOverrides = () => {
+  const missing = new Set(overrides.flatMap(({ components }) => components))
+
+  return {
+    name: "primereact-overrides",
+
+    transform: (code, id) => {
+      const component = getComponent(id)
+      const componentOverrides = overrides.filter(item => item.components.includes(component))
+
+      if (componentOverrides.length === 0) return null
+
+      missing.delete(component)
+
+      const result = componentOverrides.reduce((current, { name, pattern, replace }) => {
+        if (current.match(pattern)?.length !== 1) {
+          throw new Error(`PrimeReact ${component} has changed, check the override "${name}"`)
+        }
+
+        return current.replace(pattern, replace)
+      }, code)
+
+      return { code: result, map: null }
+    },
+
+    buildEnd: error => {
+      if (!error && missing.size > 0) {
+        throw new Error(`PrimeReact overrides are not applied to: ${[...missing].join(", ")}`)
+      }
+    },
+  }
+}

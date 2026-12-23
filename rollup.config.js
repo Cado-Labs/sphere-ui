@@ -19,7 +19,7 @@ const themes = [
 
 const mode = ["dark", "light"]
 
-const createConfig = (input, output) => ({
+const createConfig = (input, output, plugins = []) => ({
   input,
   output: {
     file: output,
@@ -31,7 +31,7 @@ const createConfig = (input, output) => ({
     nodeResolve({
       extensions: [".js"],
     }),
-    ...primereactOverrides,
+    ...plugins,
     json(),
     babel({ babelHelpers: "runtime", plugins: ["@babel/plugin-transform-runtime"] }),
     commonjs(),
@@ -49,7 +49,7 @@ const createConfig = (input, output) => ({
 
 const config = [
   ...components.map(name => createConfig(`src/components/${name}/index.js`, `dist/${name}.js`)),
-  createConfig("src/index.js", "dist/index.js"),
+  createConfig("src/index.js", "dist/index.js", [primereactOverrides()]),
 ]
 
 export default config
