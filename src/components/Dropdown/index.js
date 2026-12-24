@@ -130,6 +130,7 @@ export const Dropdown = withOverlayScrolling(React.forwardRef(({
       className={dropdownClassName}
       filter={hasFilter}
       filterBy={filterBy}
+      filterDelay={0}
       placeholder={placeholder}
       required={required}
       disabled={disabled}

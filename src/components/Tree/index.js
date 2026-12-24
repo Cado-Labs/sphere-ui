@@ -90,6 +90,7 @@ export const Tree = React.forwardRef(({
       onNodeClick={onNodeClick}
       filter={filter}
       filterBy={filterBy}
+      filterDelay={0}
       filterMode={filterMode}
       filterValue={filterValue}
       filterPlaceholder={filterPlaceholder}
