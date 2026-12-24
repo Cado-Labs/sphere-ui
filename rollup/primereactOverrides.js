@@ -54,13 +54,13 @@ const overrides = [
   },
 
   // PrimeReact 10.9.9 closes the list on Enter without selecting an option whose value is null,
-  // for example "All" in a filter. 10.8.5 selected it, as a click does. The check is kept for a
-  // focused option that is no longer in the list.
+  // for example "All" in a filter. 10.8.5 selected it, as a click does. After a search the focus
+  // may point to a disabled option, a group header or nothing: these are not selected.
   {
     name: "select an option with a null value on Enter",
     components: ["dropdown"],
     pattern: /if \(optionValue == null \|\| optionValue == undefined\) \{/g,
-    replace: "if (focusedOption === undefined) {",
+    replace: "if (!isValidOption(focusedOption)) {",
   },
 
   // PrimeReact 10.9.9 shows the empty message of a table that is still loading. 10.8.5 left the
@@ -69,6 +69,12 @@ const overrides = [
     name: "do not show the empty message while the table is loading",
     components: ["datatable"],
     pattern: /var createEmptyContent = function createEmptyContent\(\) \{/g,
+    replace: match => `${match}\n    if (props.loading) return null;`,
+  },
+  {
+    name: "do not show the empty message while the tree table is loading",
+    components: ["treetable"],
+    pattern: /var createEmptyMessage = function createEmptyMessage\(\) \{/g,
     replace: match => `${match}\n    if (props.loading) return null;`,
   },
 
@@ -101,6 +107,16 @@ const overrides = [
     components: ["tree"],
     pattern: /if \(!filterChanged\.current\) return;/g,
     replace: "if (!filterChanged.current || !props.value) return;",
+  },
+
+  // PrimeReact 10.9.9 passes only the found nodes to onDragDrop, so saving them loses the rest of
+  // the tree. 10.8.5 passed the whole tree, but could move a wrong node: the dragged node is looked
+  // up by its position among the found ones.
+  {
+    name: "do not drag nodes during the search",
+    components: ["tree"],
+    pattern: /draggable: props\.dragdropScope && [^,]+ && !props\.disabled(?=,)/g,
+    replace: match => `${match} && !props.isFiltering`,
   },
 ]
 
