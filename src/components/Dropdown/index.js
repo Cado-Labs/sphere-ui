@@ -50,6 +50,8 @@ export const Dropdown = withOverlayScrolling(React.forwardRef(({
   className,
   filter,
   filterBy = "label",
+  filterTemplate,
+  loading = false,
   placeholder,
   required = false,
   disabled = false,
@@ -130,7 +132,9 @@ export const Dropdown = withOverlayScrolling(React.forwardRef(({
       className={dropdownClassName}
       filter={hasFilter}
       filterBy={filterBy}
+      filterTemplate={filterTemplate}
       filterDelay={0}
+      loading={loading}
       placeholder={placeholder}
       required={required}
       disabled={disabled}

@@ -41,6 +41,70 @@ const overrides = [
     replace: "",
   },
 
+  // PrimeReact 10.9.9 moves a typed date into the years of yearRange before passing it to onChange:
+  // another year is selected than the one typed. 10.8.5 passed the typed date and limited the date
+  // shown in the overlay, which updateViewDate still does. As in 10.8.5, the field also shows the
+  // limited year after blur, while the value keeps the typed one.
+  {
+    name: "pass the typed date to onChange as is",
+    components: ["calendar"],
+    pattern: /validateDate\(value\);(?=\s+updateModel\(event, value\);)/g,
+    replace: "",
+  },
+
+  // PrimeReact 10.9.9 handles the keys pressed in the search field of the list by the option that
+  // had the focus before the search: Enter adds null to the value, Shift with the arrows, Home or
+  // End replaces the selected options. 10.8.5 did not handle the keys there.
+  {
+    name: "do not change the selection from the search field",
+    components: ["multiselect"],
+    pattern: /onKeyDown: props\.onFilterKeyDown,/g,
+    replace: "",
+  },
+
+  // PrimeReact 10.9.9 does not show a new value while the field is empty or shows the empty mask:
+  // a number pasted by the parent is lost. 10.8.5 passed `value` to the field itself.
+  {
+    name: "show a new value in an empty field",
+    components: ["inputmask"],
+    pattern: /(?<=var isValueUpdated = React\.useCallback\(function \(\) \{\s+)return /g,
+    replace: match => (
+      `var isEmptyField = ['', defaultBuffer.current].includes(elementRef.current.value);
+      if (props.value && isEmptyField) return true;
+      ${match}`
+    ),
+  },
+
+  // PrimeReact 10.9.9 empties the field for an empty value but keeps the typed characters: they
+  // come back with the next typed one. 10.8.5 forgot them.
+  {
+    name: "forget the typed characters when the value is empty",
+    components: ["inputmask"],
+    pattern: new RegExp(
+      /(?<=if \(ObjectUtils\.isEmpty\(props\.value\)\) \{\s+)/.source +
+      /elementRef\.current\.value = '';/.source,
+      "g",
+    ),
+    replace: match => `${match}\n        clearBuffer(0, len.current);`,
+  },
+
+  // PrimeReact 10.9.9 replaces the whole number with a pasted fraction. Replace only the selected
+  // part, as for a pasted integer, and ignore the text if the result is not a number. Check the
+  // pasted number itself: isFloat rounds it first, so with maxFractionDigits={0} "1.5" gave 0.
+  // A minus alone goes here too where it is allowed: the code for integers turns it into 0.
+  {
+    name: "paste a fraction into the selected part of the number",
+    components: ["inputnumber"],
+    pattern: /if \(isFloat\(filteredData\)\) \{/g,
+    replace: () => `if (filteredData === '-' ? allowMinusSign() : filteredData % 1 !== 0) {
+          var field = inputRef.current;
+          var fieldEnd = field.selectionEnd === null ? field.value.length : field.selectionEnd;
+          filteredData = parseValue(
+            field.value.slice(0, field.selectionStart) + data.trim() + field.value.slice(fieldEnd)
+          );
+          if (filteredData == null) return;`,
+  },
+
   // PrimeReact 10.8.5 dropped the search text once the options became empty. 10.9.9 keeps it, so
   // a reloaded list opens with the previous search.
   {

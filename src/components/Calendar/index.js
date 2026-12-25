@@ -1,37 +1,9 @@
 import React, { useEffect, useRef, useImperativeHandle } from "react"
 import { Calendar as PrimeCalendar } from "primereact/calendar"
 
-import { isSameValue, normalizeDate, parseDateTime } from "./parsing"
-
-const RANGE_SEPARATOR = " - "
+import { isSameText, isSameValue, parseDateTime } from "./parsing"
 
 const isValidDate = date => date instanceof Date && !isNaN(date.getTime())
-
-// PrimeReact 10.9.9 cannot keep a typed range when the month/year navigators are on: it
-// throws while applying the navigator limits and passes the raw text (keepInvalid) or null
-// to onChange. Parse the range like 10.8.5 did and apply the limits to both dates.
-// Returns [start, end] or null when the text is not a range in the right order.
-const parseRange = (text, props) => {
-  const tokens = text.split(RANGE_SEPARATOR).map(token => token.trim())
-
-  if (tokens.length !== 2) {
-    return null
-  }
-
-  try {
-    const range = tokens.map(token => parseDateTime(token, props))
-
-    if (!range.every(isValidDate)) {
-      return null
-    }
-
-    range.forEach(date => normalizeDate(date, props))
-
-    return range[1] >= range[0] ? range : null
-  } catch (error) {
-    return null
-  }
-}
 
 export const Calendar = React.forwardRef((props, ref) => {
   const calendarRef = useRef(null)
@@ -63,15 +35,15 @@ export const Calendar = React.forwardRef((props, ref) => {
   // itself (see handleChange) and dropped for any other change (overlay selection, presets,
   // clear, form reset, programmatic update), on blur and when the field is not focused.
   // Values are compared by content: a parent rerender with a new array or date object
-  // holding the same dates is not a value change.
+  // holding the same dates is not a value change. Nor is a date that differs only in the part
+  // the field does not show, for example a date counted from the current time on every render.
   useEffect(() => {
     if (!isSameValue(valueRef.current, props.value)) {
-      valueRef.current = props.value
-
-      if (!changeFromInputRef.current) {
+      if (!changeFromInputRef.current && !isSameText(valueRef.current, props.value, props)) {
         typedRef.current = null
       }
 
+      valueRef.current = props.value
       changeFromInputRef.current = false
     }
 
@@ -125,8 +97,6 @@ export const Calendar = React.forwardRef((props, ref) => {
     ) {
       return
     }
-
-    normalizeDate(date, props)
 
     const value = new Date(date.getTime())
 
@@ -194,51 +164,16 @@ export const Calendar = React.forwardRef((props, ref) => {
     }
   }
 
-  // PrimeReact 10.9.9 cannot parse a typed range when the month/year navigators are on
-  // and passes the raw text (keepInvalid) or null to onChange. Re-emit it as [start, end].
-  const getRangeEvent = event => {
-    const { value, originalEvent } = event || {}
-    const input = getInput()
-    let text = null
-
-    if (typeof value === "string") {
-      text = value
-    } else if (value == null && input && originalEvent?.target === input) {
-      text = input.value
-    }
-
-    const range = typeof text === "string" && text.includes(RANGE_SEPARATOR)
-      ? parseRange(text, props)
-      : null
-
-    if (!range) {
-      return event
-    }
-
-    return {
-      ...event,
-      value: range,
-      ...(event.target && { target: { ...event.target, value: range } }),
-    }
-  }
-
   // 10.8.5 also selected a date typed into the field (onSelect with the date, or the start of
   // a range); 10.9.9 only calls onChange for it
   const handleChange = event => {
     const originalEvent = event?.originalEvent
     const fromInput = Boolean(originalEvent?.target) && originalEvent.target === getInput()
-    const changeEvent = props.selectionMode === "range" ? getRangeEvent(event) : event
-    const selected = Array.isArray(changeEvent?.value) ? changeEvent.value[0] : changeEvent?.value
+    const selected = Array.isArray(event?.value) ? event.value[0] : event?.value
 
     changeFromInputRef.current = fromInput
     changeEventRef.current = fromInput ? originalEvent : null
-    props.onChange(changeEvent)
-
-    // A range parsed here never reached PrimeReact's view update: show its start month as 10.8.5
-    // did (onViewDateChange for DatePicker)
-    if (changeEvent !== event && originalEvent) {
-      calendarRef.current?.updateViewDate?.(originalEvent, new Date(changeEvent.value[0].getTime()))
-    }
+    props.onChange(event)
 
     if (fromInput && props.onSelect && isValidDate(selected)) {
       props.onSelect({ originalEvent, value: selected })
