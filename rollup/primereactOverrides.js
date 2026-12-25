@@ -42,8 +42,9 @@ const overrides = [
   },
 
   // PrimeReact 10.9.9 moves a typed date into the years of yearRange before passing it to onChange:
-  // another year is selected than the one typed. 10.8.5 passed the typed date and limited only the
-  // month shown in the overlay, which updateViewDate still does.
+  // another year is selected than the one typed. 10.8.5 passed the typed date and limited the date
+  // shown in the overlay, which updateViewDate still does. As in 10.8.5, the field also shows the
+  // limited year after blur, while the value keeps the typed one.
   {
     name: "pass the typed date to onChange as is",
     components: ["calendar"],
@@ -74,13 +75,27 @@ const overrides = [
     ),
   },
 
+  // PrimeReact 10.9.9 empties the field for an empty value but keeps the typed characters: they
+  // come back with the next typed one. 10.8.5 forgot them.
+  {
+    name: "forget the typed characters when the value is empty",
+    components: ["inputmask"],
+    pattern: new RegExp(
+      /(?<=if \(ObjectUtils\.isEmpty\(props\.value\)\) \{\s+)/.source +
+      /elementRef\.current\.value = '';/.source,
+      "g",
+    ),
+    replace: match => `${match}\n        clearBuffer(0, len.current);`,
+  },
+
   // PrimeReact 10.9.9 replaces the whole number with a pasted fraction. Replace only the selected
-  // part, as for a pasted integer, and ignore the text if the result is not a number.
+  // part, as for a pasted integer, and ignore the text if the result is not a number. Check the
+  // pasted number itself: isFloat rounds it first, so with maxFractionDigits={0} "1.5" gave 0.
   {
     name: "paste a fraction into the selected part of the number",
     components: ["inputnumber"],
     pattern: /if \(isFloat\(filteredData\)\) \{/g,
-    replace: match => `${match}
+    replace: () => `if (typeof filteredData === 'number' && filteredData % 1 !== 0) {
           var field = inputRef.current;
           var fieldEnd = field.selectionEnd === null ? field.value.length : field.selectionEnd;
           filteredData = parseValue(
