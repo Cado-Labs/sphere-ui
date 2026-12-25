@@ -150,6 +150,8 @@ export const dropdown = {
     { name: "className", type: "string", description: `${I18N_PREFIX}.props.className` },
     { name: "filter", type: "boolean", description: `${I18N_PREFIX}.props.filter` },
     { name: "filterBy", type: "string", description: `${I18N_PREFIX}.props.filterBy` },
+    { name: "filterTemplate", type: "any", description: `${I18N_PREFIX}.props.filterTemplate` },
+    { name: "loading", type: "boolean", default: false, description: `${I18N_PREFIX}.props.loading` },
     { name: "placeholder", type: "string", description: `${I18N_PREFIX}.props.placeholder` },
     { name: "required", type: "boolean", default: false, description: `${I18N_PREFIX}.props.required` },
     { name: "disabled", type: "boolean", default: false, description: `${I18N_PREFIX}.props.disabled` },

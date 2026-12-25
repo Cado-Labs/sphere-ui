@@ -41,6 +41,54 @@ const overrides = [
     replace: "",
   },
 
+  // PrimeReact 10.9.9 moves a typed date into the years of yearRange before passing it to onChange:
+  // another year is selected than the one typed. 10.8.5 passed the typed date and limited only the
+  // month shown in the overlay, which updateViewDate still does.
+  {
+    name: "pass the typed date to onChange as is",
+    components: ["calendar"],
+    pattern: /validateDate\(value\);(?=\s+updateModel\(event, value\);)/g,
+    replace: "",
+  },
+
+  // PrimeReact 10.9.9 handles the keys pressed in the search field of the list by the option that
+  // had the focus before the search: Enter adds null to the value, Shift with the arrows, Home or
+  // End replaces the selected options. 10.8.5 did not handle the keys there.
+  {
+    name: "do not change the selection from the search field",
+    components: ["multiselect"],
+    pattern: /onKeyDown: props\.onFilterKeyDown,/g,
+    replace: "",
+  },
+
+  // PrimeReact 10.9.9 does not show a new value while the field is empty or shows the empty mask:
+  // a number pasted by the parent is lost. 10.8.5 passed `value` to the field itself.
+  {
+    name: "show a new value in an empty field",
+    components: ["inputmask"],
+    pattern: /(?<=var isValueUpdated = React\.useCallback\(function \(\) \{\s+)return /g,
+    replace: match => (
+      `var isEmptyField = ['', defaultBuffer.current].includes(elementRef.current.value);
+      if (props.value && isEmptyField) return true;
+      ${match}`
+    ),
+  },
+
+  // PrimeReact 10.9.9 replaces the whole number with a pasted fraction. Replace only the selected
+  // part, as for a pasted integer, and ignore the text if the result is not a number.
+  {
+    name: "paste a fraction into the selected part of the number",
+    components: ["inputnumber"],
+    pattern: /if \(isFloat\(filteredData\)\) \{/g,
+    replace: match => `${match}
+          var field = inputRef.current;
+          var fieldEnd = field.selectionEnd === null ? field.value.length : field.selectionEnd;
+          filteredData = parseValue(
+            field.value.slice(0, field.selectionStart) + data.trim() + field.value.slice(fieldEnd)
+          );
+          if (filteredData == null) return;`,
+  },
+
   // PrimeReact 10.8.5 dropped the search text once the options became empty. 10.9.9 keeps it, so
   // a reloaded list opens with the previous search.
   {
