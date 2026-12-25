@@ -91,11 +91,12 @@ const overrides = [
   // PrimeReact 10.9.9 replaces the whole number with a pasted fraction. Replace only the selected
   // part, as for a pasted integer, and ignore the text if the result is not a number. Check the
   // pasted number itself: isFloat rounds it first, so with maxFractionDigits={0} "1.5" gave 0.
+  // A minus alone goes here too where it is allowed: the code for integers turns it into 0.
   {
     name: "paste a fraction into the selected part of the number",
     components: ["inputnumber"],
     pattern: /if \(isFloat\(filteredData\)\) \{/g,
-    replace: () => `if (typeof filteredData === 'number' && filteredData % 1 !== 0) {
+    replace: () => `if (filteredData === '-' ? allowMinusSign() : filteredData % 1 !== 0) {
           var field = inputRef.current;
           var fieldEnd = field.selectionEnd === null ? field.value.length : field.selectionEnd;
           filteredData = parseValue(
