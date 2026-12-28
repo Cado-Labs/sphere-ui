@@ -1,4 +1,10 @@
-import { isSameValue, normalizeDate, parseDate, parseDateTime, parseTime } from "./parsing"
+import {
+  isSameText,
+  isSameValue,
+  parseDate,
+  parseDateTime,
+  parseTime,
+} from "./parsing"
 
 // primereact/api needs react, which is a peer dependency and is not installed for Jest
 jest.mock("primereact/api", () => {
@@ -86,28 +92,6 @@ describe("parseDateTime", () => {
   })
 })
 
-describe("normalizeDate", () => {
-  const navigators = { yearNavigator: true, monthNavigator: true }
-
-  it("moves the year into yearRange", () => {
-    const props = { ...navigators, yearRange: "2010:2027" }
-
-    expect(normalizeDate(date(2031, 5, 24), props)).toEqual(date(2027, 5, 24))
-    expect(normalizeDate(date(2005, 5, 24), props)).toEqual(date(2010, 5, 24))
-  })
-
-  it("moves the month into minDate and maxDate", () => {
-    expect(normalizeDate(date(2024, 5, 24), { ...navigators, minDate: date(2024, 6, 1) }))
-      .toEqual(date(2024, 6, 24))
-    expect(normalizeDate(date(2024, 5, 24), { ...navigators, maxDate: date(2024, 4, 10) }))
-      .toEqual(date(2024, 4, 24))
-  })
-
-  it("keeps the date without navigators", () => {
-    expect(normalizeDate(date(2031, 5, 24), { yearRange: "2010:2027" })).toEqual(date(2031, 5, 24))
-  })
-})
-
 describe("isSameValue", () => {
   it("compares dates and ranges by content", () => {
     expect(isSameValue(date(2024, 3, 1), date(2024, 3, 1))).toBe(true)
@@ -120,5 +104,39 @@ describe("isSameValue", () => {
     expect(isSameValue([date(2024, 3, 1), null], [date(2024, 3, 2), null])).toBe(false)
     expect(isSameValue([null, null], null)).toBe(false)
     expect(isSameValue("01.03.20", "01.03.2")).toBe(false)
+    expect(isSameValue(date(2024, 3, 1), new Date(NaN))).toBe(false)
+  })
+})
+
+describe("isSameText", () => {
+  const morning = date(2024, 3, 1, 10, 30, 15)
+  const evening = date(2024, 3, 1, 20, 30, 15)
+
+  it("ignores the time when the field does not show it", () => {
+    expect(isSameText(morning, evening)).toBe(true)
+    expect(isSameText([morning, null], [evening, null])).toBe(true)
+    expect(isSameText(morning, evening, { showTime: true })).toBe(false)
+    expect(isSameText(morning, evening, { timeOnly: true })).toBe(false)
+    expect(isSameText(morning, date(2024, 3, 2, 10, 30, 15))).toBe(false)
+  })
+
+  it("compares the time as precisely as the field shows it", () => {
+    const nextSecond = date(2024, 3, 1, 10, 30, 16)
+    const nextMillisecond = new Date(morning.getTime() + 1)
+
+    expect(isSameText(morning, nextSecond, { showTime: true })).toBe(true)
+    expect(isSameText(morning, nextSecond, { showTime: true, showSeconds: true })).toBe(false)
+    expect(isSameText(morning, nextMillisecond, { showTime: true, showSeconds: true })).toBe(true)
+    expect(isSameText(morning, nextMillisecond, {
+      showTime: true, showSeconds: true, showMillisec: true,
+    })).toBe(false)
+  })
+
+  it("uses formatDateTime", () => {
+    const formatDateTime = value => value.getFullYear()
+
+    expect(isSameText(morning, date(2024, 8, 9), { formatDateTime })).toBe(true)
+    expect(isSameText(morning, date(2025, 3, 1), { formatDateTime })).toBe(false)
+    expect(isSameText(morning, new Date(NaN), { formatDateTime })).toBe(false)
   })
 })

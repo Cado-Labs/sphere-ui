@@ -1,8 +1,7 @@
 import { localeOption, localeOptions } from "primereact/api"
 
-// Text parsing of PrimeReact 10.8.5 Calendar (parseDateTime, parseDate, parseTime) and the
-// view-date limits it applied to a typed date (validateDate), ported to keep the 10.8.5
-// results with PrimeReact 10.9.9. `props` are the Calendar props.
+// Text parsing of PrimeReact 10.8.5 Calendar (parseDateTime, parseDate, parseTime), ported to
+// keep the 10.8.5 results with PrimeReact 10.9.9. `props` are the Calendar props.
 
 const TICKS_TO_1970 = (((1970 - 1) * 365 + Math.floor(1970 / 4) - Math.floor(1970 / 100) +
   Math.floor(1970 / 400)) * 24 * 60 * 60 * 10000000)
@@ -270,78 +269,53 @@ const parseDateTime = (text, props = {}) => {
   return date
 }
 
-const getMonthNavigator = props => props.monthNavigator && (props.view || "date") !== "month"
-
-// PrimeReact Calendar validateDate: moves a typed date into the years of the year navigator
-// (yearRange, minDate, maxDate) and, in the year of minDate or maxDate, into its months.
-// Mutates and returns the date.
-const normalizeDate = (date, props) => {
-  const { minDate, maxDate } = props
-
-  if (props.yearNavigator) {
-    const [minRangeYear, maxRangeYear] = props.yearRange
-      ? props.yearRange.split(":").map(year => parseInt(year, 10))
-      : [null, null]
-    let year = date.getFullYear()
-    let minYear = minDate?.getFullYear() || minRangeYear
-    let maxYear = maxDate?.getFullYear() || maxRangeYear
-
-    if (minRangeYear !== null) {
-      minYear = minDate ? Math.max(minDate.getFullYear(), minRangeYear) : minRangeYear
-    }
-
-    if (maxRangeYear !== null) {
-      maxYear = maxDate ? Math.min(maxDate.getFullYear(), maxRangeYear) : maxRangeYear
-    }
-
-    if (minYear && minYear > year) {
-      year = minYear
-    }
-
-    if (maxYear && maxYear < year) {
-      year = maxYear
-    }
-
-    date.setFullYear(year)
-  }
-
-  if (getMonthNavigator(props)) {
-    const month = date.getMonth()
-
-    if (minDate && minDate.getFullYear() === date.getFullYear()) {
-      date.setMonth(Math.max(minDate.getMonth(), month))
-    } else if (maxDate && maxDate.getFullYear() === date.getFullYear()) {
-      date.setMonth(Math.min(maxDate.getMonth(), month))
-    }
-  }
-
-  return date
-}
-
 const isDate = value => value instanceof Date
 
 // Compares Calendar values by content: dates by time, arrays item by item
-const isSameValue = (a, b) => {
+const isSameValue = (a, b, getContent = date => date.getTime()) => {
   if (a === b) {
     return true
   }
 
   if (isDate(a) && isDate(b)) {
-    return a.getTime() === b.getTime() || (isNaN(a.getTime()) && isNaN(b.getTime()))
+    const invalidCount = [a, b].filter(date => isNaN(date.getTime())).length
+
+    return invalidCount === 0 ? getContent(a) === getContent(b) : invalidCount === 2
   }
 
   if (Array.isArray(a) && Array.isArray(b)) {
-    return a.length === b.length && a.every((item, index) => isSameValue(item, b[index]))
+    return a.length === b.length && a.every((item, index) => (
+      isSameValue(item, b[index], getContent)
+    ))
   }
 
   return a == null && b == null
 }
+
+// Compares Calendar values by what the field shows: without the time if it is not shown
+const isSameText = (a, b, props = {}) => isSameValue(a, b, date => {
+  if (props.formatDateTime) {
+    return String(props.formatDateTime(date))
+  }
+
+  const shown = new Date(date.getTime())
+
+  if (!props.showTime && !props.timeOnly) {
+    return shown.setHours(0, 0, 0, 0)
+  }
+
+  if (!props.showSeconds) {
+    return shown.setSeconds(0, 0)
+  }
+
+  return props.showMillisec ? shown.getTime() : shown.setMilliseconds(0)
+})
 
 export {
   getDateFormat,
   parseDate,
   parseTime,
   parseDateTime,
-  normalizeDate,
   isSameValue,
+  isSameText,
 }
