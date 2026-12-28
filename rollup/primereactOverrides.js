@@ -92,17 +92,33 @@ const overrides = [
   // part, as for a pasted integer, and ignore the text if the result is not a number. Check the
   // pasted number itself: isFloat rounds it first, so with maxFractionDigits={0} "1.5" gave 0.
   // A minus alone goes here too where it is allowed: the code for integers turns it into 0.
+  // Then put the cursor after the pasted text. 10.9.9 leaves it after the zeros added by
+  // minFractionDigits, where the next typed digit is ignored.
   {
     name: "paste a fraction into the selected part of the number",
     components: ["inputnumber"],
-    pattern: /if \(isFloat\(filteredData\)\) \{/g,
-    replace: () => `if (filteredData === '-' ? allowMinusSign() : filteredData % 1 !== 0) {
+    pattern: new RegExp(
+      /if \(isFloat\(filteredData\)\) \{/.source +
+      /(\s+var _formattedValue2 = [^}]+updateModel\(event, filteredData\);)/.source,
+      "g",
+    ),
+    replace: (match, update) => (
+      `if (filteredData === '-' ? allowMinusSign() : filteredData % 1 !== 0) {
           var field = inputRef.current;
           var fieldEnd = field.selectionEnd === null ? field.value.length : field.selectionEnd;
-          filteredData = parseValue(
-            field.value.slice(0, field.selectionStart) + data.trim() + field.value.slice(fieldEnd)
-          );
-          if (filteredData == null) return;`,
+          var textToCursor = field.value.slice(0, field.selectionStart) + data.trim();
+          filteredData = parseValue(textToCursor + field.value.slice(fieldEnd));
+          if (filteredData == null) return;${update}
+          if (field.value === _formattedValue2 && field.selectionStart !== null) {
+            var numberToCursor = parseValue(textToCursor);
+            var cursor = 1;
+            while (
+              cursor < field.value.length &&
+              parseValue(field.value.slice(0, cursor)) !== numberToCursor
+            ) cursor++;
+            field.setSelectionRange(cursor, cursor);
+          }`
+    ),
   },
 
   // PrimeReact 10.8.5 dropped the search text once the options became empty. 10.9.9 keeps it, so
